@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""News-image-20261203 entry: a dense newspaper front page summing
-up Thursday 3 December 2026 in one image.
+"""Draw the news-image-20261203 entry: one newspaper front page that
+sums up Thursday 3 December 2026 in a single picture.
 
-2048 px wide. Cream paper, ink text, one red accent, flat
-geometric illustrations drawn with PIL. 60 stories: 1 lead,
-2 secondary, 13 illustrated cards, 44 index lines, plus a
-dotted world map and a day-in-numbers panel.
+The sheet is 2048 x 3980 px, cream paper with ink text and one red
+accent. Sixty stories ride on it: a boxed lead, two secondaries,
+thirteen illustrated cards, a dotted world map with pins, a day in
+numbers panel and a 44 line index. All artwork is flat geometry
+drawn with Pillow; no photographs, no external assets.
 """
 
 import math
@@ -14,89 +15,99 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-W = 2048
-M = 64
-CW = W - 2 * M
+PAGE_W = 2048
+PAGE_H = 3980
+EDGE = 64
+SPAN = PAGE_W - 2 * EDGE
 
-SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
-SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-SANS_O = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
+F_SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
+F_SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
+F_SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 PAPER = (247, 243, 233)
 INK = (26, 24, 20)
 RED = (154, 32, 38)
 FAINT = (110, 102, 90)
-PANEL = (238, 231, 214)
-CHIP_COLORS = {
-    "EUROPE": (122, 44, 34), "MIDDLE EAST": (146, 64, 20),
-    "US": (30, 58, 95), "ASIA": (24, 92, 80), "GLOBAL": (60, 60, 60),
-    "AMERICAS": (96, 62, 110), "AFRICA": (120, 84, 20),
-    "WORLD": (70, 90, 40), "SCIENCE": (40, 70, 110), "SPORT": (150, 90, 10),
+RULE_SOFT = (214, 206, 188)
+DOT = (178, 164, 128)
+
+REGION_INK = {
+    "EUROPE": (122, 44, 34),
+    "MIDDLE EAST": (146, 64, 20),
+    "US": (30, 58, 95),
+    "ASIA": (24, 92, 80),
+    "AMERICAS": (96, 62, 110),
+    "AFRICA": (120, 84, 20),
+    "WORLD": (70, 90, 40),
+    "SPORT": (150, 90, 10),
 }
 
 
-def F(path, size):
+def font(path, size):
     return ImageFont.truetype(path, size)
 
 
-def wrap(d, text, font, maxw):
-    words, lines, cur = text.split(), [], ""
-    for w_ in words:
-        t = (cur + " " + w_).strip()
-        if d.textlength(t, font=font) <= maxw:
-            cur = t
+def wrap_lines(d, text, fnt, maxw):
+    out, cur = [], ""
+    for word in text.split():
+        trial = word if not cur else cur + " " + word
+        if d.textlength(trial, font=fnt) <= maxw:
+            cur = trial
         else:
-            lines.append(cur)
-            cur = w_
+            out.append(cur)
+            cur = word
     if cur:
-        lines.append(cur)
-    return lines
+        out.append(cur)
+    return out
 
 
-def text_block(d, x, y, text, font, fill, maxw, leading):
-    for ln in wrap(d, text, font, maxw):
-        d.text((x, y), ln, font=font, fill=fill)
+def para(d, x, y, text, fnt, fill, maxw, leading):
+    for line in wrap_lines(d, text, fnt, maxw):
+        d.text((x, y), line, font=fnt, fill=fill)
         y += leading
     return y
 
 
-# ---------------- illustrations (flat, geometric) ----------------
-
-def ill_chart_down(d, box, color=RED):
+# ---------------------------------------------------------------- art
+def art_missiles(d, box):
     x0, y0, x1, y1 = box
-    pts = [(x0 + 20, y0 + 30), (x0 + 90, y0 + 55), (x0 + 150, y0 + 40),
-           (x0 + 210, y0 + 85), (x0 + 280, y1 - 25)]
-    d.line(pts, fill=color, width=9, joint="curve")
-    for i, bh in enumerate((55, 80, 45, 95)):
-        bx = x0 + 45 + i * 62
-        d.rectangle([bx, y1 - 20 - bh, bx + 34, y1 - 20], fill=(190, 90, 80))
+    h = y1 - y0
+    d.polygon([(x0 + 40, y1), (x0 + 150, y0 + 30), (x0 + 260, y1)], fill=(96, 92, 84))
+    d.polygon([(x0 + 150, y1), (x0 + 250, y0 + 90), (x0 + 350, y1)], fill=(70, 66, 60))
+    for fx, frac in ((150, 0.52), (225, 0.68)):
+        fy = y0 + int(h * frac)
+        d.polygon([(x0 + fx, fy + 18), (x0 + fx + 14, fy - 16),
+                   (x0 + fx + 28, fy + 18), (x0 + fx + 20, fy + 32),
+                   (x0 + fx + 8, fy + 32)], fill=(235, 120, 40))
 
 
-def ill_chart_up(d, box):
+def art_chart_down(d, box):
     x0, y0, x1, y1 = box
-    pts = [(x0 + 20, y1 - 35), (x0 + 95, y1 - 60), (x0 + 160, y1 - 50),
-           (x0 + 225, y0 + 45), (x0 + 285, y0 + 22)]
-    d.line(pts, fill=(146, 110, 30), width=9, joint="curve")
+    bars = (0.55, 0.8, 0.45, 0.95, 0.35)
+    bw = (x1 - x0) // 6
+    for i, h in enumerate(bars):
+        bx = x0 + 10 + i * bw
+        d.rectangle([bx, y1 - int((y1 - y0) * h), bx + bw - 14, y1], fill=(178, 84, 76))
+    pts = [(x0 + 10 + i * bw + bw // 2, y1 - int((y1 - y0) * h) - 8)
+           for i, h in enumerate(bars)]
+    d.line(pts, fill=RED, width=5)
 
 
-def ill_missiles(d, box):
+def art_capitol(d, box):
     x0, y0, x1, y1 = box
-    d.polygon([(x0 + 30, y1), (x0 + 120, y0 + 30), (x0 + 230, y1)],
-              fill=(120, 118, 112))
-    d.polygon([(x0 + 95, y1), (x0 + 150, y0 + 70), (x0 + 205, y1)],
-              fill=(90, 88, 84))
-    for bx, by in ((120, 120), (185, 95)):
-        d.polygon([(x0 + bx, y1 - by - 26), (x0 + bx + 13, y1 - by),
-                   (x0 + bx, y1 - by + 26), (x0 + bx - 13, y1 - by)],
-                  fill=(230, 130, 40))
-        d.ellipse([x0 + bx - 8, y1 - by - 8, x0 + bx + 8, y1 - by + 8],
-                  fill=(250, 190, 60))
+    cx = (x0 + x1) // 2
+    d.polygon([(cx - 60, y0 + 34), (cx, y0), (cx + 60, y0 + 34)], fill=(30, 58, 95))
+    d.rectangle([cx - 78, y0 + 40, cx + 78, y0 + 52], fill=(30, 58, 95))
+    for i in range(5):
+        px = cx - 64 + i * 32
+        d.rectangle([px, y0 + 58, px + 12, y1 - 26], fill=(30, 58, 95))
+    d.rectangle([cx - 88, y1 - 22, cx + 88, y1 - 8], fill=(30, 58, 95))
+    d.polygon([(cx + 78, y0 + 40), (cx + 112, y0 + 50), (cx + 78, y0 + 60)],
+              fill=(70, 140, 70))
 
 
-def ill_ship(d, box):
-    # an LNG carrier: long hull, four spherical moss-type tanks, stern castle
+def art_ship(d, box):
+    # LNG carrier: four spherical tanks on a long hull, castle aft
     x0, y0, x1, y1 = box
     d.polygon([(x0 + 8, y1 - 40), (x1 - 30, y1 - 40), (x1 - 4, y1 - 16),
                (x0 + 30, y1 - 16)], fill=(40, 60, 110))
@@ -109,129 +120,99 @@ def ill_ship(d, box):
     d.line([x0 + 16, y1 - 4, x1 - 30, y1 - 4], fill=(70, 120, 170), width=3)
 
 
-def ill_bridge(d, box):
+def art_protest(d, box):
     x0, y0, x1, y1 = box
-    d.rectangle([x0 + 15, y1 - 60, x0 + 130, y1 - 48], fill=(90, 90, 95))
-    d.rectangle([x0 + 185, y1 - 60, x1 - 15, y1 - 48], fill=(90, 90, 95))
-    d.polygon([(x0 + 130, y1 - 48), (x0 + 185, y1 - 48), (x0 + 170, y1 - 18),
-               (x0 + 140, y1 - 18)], fill=(60, 60, 66))
-    d.line([x0 + 10, y1 - 10, x1 - 10, y1 - 10], fill=(70, 120, 170), width=6)
+    for i, px in enumerate((x0 + 50, x0 + 150, x0 + 250)):
+        d.ellipse([px, y0 + 30, px + 34, y0 + 64], fill=(30, 58, 95))
+        d.rectangle([px - 4, y0 + 68, px + 38, y1 - 20], fill=(30, 58, 95))
+    d.rectangle([x0 + 120, y0 + 4, x0 + 230, y0 + 34], outline=INK, width=3)
+    d.line([x0 + 175, y0 + 34, x0 + 175, y0 + 62], fill=INK, width=3)
 
 
-def ill_van(d, box, cross=True):
-    x0, y0, x1, y1 = box
-    d.rounded_rectangle([x0 + 35, y0 + 45, x1 - 55, y1 - 35], 10,
-                        fill=(235, 235, 238), outline=INK, width=4)
-    for wx in (x0 + 85, x1 - 105):
-        d.ellipse([wx, y1 - 52, wx + 34, y1 - 18], fill=INK)
-    if cross:
-        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2 - 8
-        d.rectangle([cx - 8, cy - 26, cx + 8, cy + 26], fill=RED)
-        d.rectangle([cx - 26, cy - 8, cx + 26, cy + 8], fill=RED)
-
-
-def ill_chip(d, box):
+def art_chip(d, box):
     x0, y0, x1, y1 = box
     cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-    d.rectangle([cx - 55, cy - 55, cx + 55, cy + 55], fill=(24, 92, 80))
-    d.rectangle([cx - 30, cy - 30, cx + 30, cy + 30], fill=(16, 60, 52))
-    for i in range(5):
-        p = cx - 52 + i * 26
-        d.line([p, cy - 78, p, cy - 55], fill=INK, width=6)
-        d.line([p, cy + 55, p, cy + 78], fill=INK, width=6)
+    half = min(x1 - x0, y1 - y0) // 3
+    d.rectangle([cx - half, cy - half, cx + half, cy + half], fill=(24, 92, 80))
+    d.rectangle([cx - half // 2, cy - half // 2, cx + half // 2, cy + half // 2],
+                outline=(220, 220, 210), width=3)
+    for t in range(-2, 3):
+        off = t * (half // 2)
+        d.line([cx - half - 22, cy + off, cx - half, cy + off], fill=INK, width=4)
+        d.line([cx + half, cy + off, cx + half + 22, cy + off], fill=INK, width=4)
+        d.line([cx + off, cy - half - 22, cx + off, cy - half], fill=INK, width=4)
+        d.line([cx + off, cy + half, cx + off, cy + half + 22], fill=INK, width=4)
 
 
-def ill_protest(d, box):
-    x0, y0, x1, y1 = box
-    for i, cx in enumerate((x0 + 70, x0 + 150, x0 + 230)):
-        d.ellipse([cx - 16, y1 - 85, cx + 16, y1 - 53], fill=(30, 58, 95))
-        d.rectangle([cx - 18, y1 - 53, cx + 18, y1 - 15], fill=(30, 58, 95))
-    d.rectangle([x0 + 105, y0 + 18, x0 + 205, y0 + 46], fill=(245, 240, 230),
-                outline=INK, width=3)
-
-
-def ill_capitol(d, box):
-    x0, y0, x1, y1 = box
-    cx = (x0 + x1) // 2
-    d.polygon([(cx - 30, y0 + 30), (cx + 30, y0 + 30), (cx, y0 + 2)],
-              fill=(30, 58, 95))
-    d.rectangle([cx - 70, y0 + 34, cx + 70, y0 + 48], fill=(30, 58, 95))
-    for i in range(5):
-        px = cx - 60 + i * 30
-        d.rectangle([px, y0 + 52, px + 10, y1 - 30], fill=(30, 58, 95))
-    d.rectangle([x0 + 25, y1 - 26, x1 - 25, y1 - 14], fill=(30, 58, 95))
-    d.polygon([(x1 - 62, y0 + 52), (x1 - 40, y0 + 74), (x1 - 88, y0 + 70)],
-              fill=(60, 160, 90))
-
-
-def ill_quake(d, box):
-    x0, y0, x1, y1 = box
-    for bx, bh, tilt in ((x0 + 30, 95, 0), (x0 + 120, 120, 4), (x0 + 215, 80, -3)):
-        d.rectangle([bx, y1 - 15 - bh, bx + 62, y1 - 15], fill=(120, 110, 100))
-    d.line([x0 + 10, y1 - 12, x0 + 90, y1 - 20, x0 + 150, y1 - 8,
-            x0 + 230, y1 - 18, x1 - 12, y1 - 10], fill=RED, width=6)
-
-
-def ill_globe(d, box):
+def art_globe(d, box):
     x0, y0, x1, y1 = box
     cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-    d.ellipse([cx - 62, cy - 62, cx + 62, cy + 62], outline=(70, 90, 40), width=6)
-    d.ellipse([cx - 26, cy - 62, cx + 26, cy + 62], outline=(70, 90, 40), width=4)
-    d.line([cx - 62, cy, cx + 62, cy], fill=(70, 90, 40), width=4)
-    d.polygon([(cx + 78, cy - 70), (cx + 92, cy - 34), (cx + 64, cy - 34)],
-              fill=RED)
+    r = min(x1 - x0, y1 - y0) // 2 - 6
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(70, 90, 40), width=4)
+    d.ellipse([cx - r // 3, cy - r, cx + r // 3, cy + r], outline=(70, 90, 40), width=3)
+    d.line([cx - r, cy, cx + r, cy], fill=(70, 90, 40), width=3)
+    d.polygon([(x1 - 26, y0 + 2), (x1 - 6, y0 + 34), (x1 - 46, y0 + 34)], fill=RED)
 
 
-def ill_probe(d, box):
+def art_probe(d, box):
     x0, y0, x1, y1 = box
-    cx, cy = x0 + 120, (y0 + y1) // 2
-    d.ellipse([cx - 62, cy - 62, cx + 62, cy + 62], outline=INK, width=6)
-    d.rectangle([cx + 55, cy - 10, cx + 130, cy + 10], fill=(90, 90, 95))
-    d.rectangle([cx + 128, cy - 34, cx + 168, cy + 34], fill=(200, 170, 60))
-    for sx, sy in ((x1 - 60, y0 + 25), (x1 - 110, y0 + 60), (x1 - 45, y1 - 40)):
-        d.polygon([(sx, sy - 10), (sx + 3, sy - 3), (sx + 10, sy), (sx + 3, sy + 3),
-                   (sx, sy + 10), (sx - 3, sy + 3), (sx - 10, sy), (sx - 3, sy - 3)],
-                  fill=(150, 150, 160))
+    cx, cy = x0 + 90, (y0 + y1) // 2
+    d.ellipse([cx - 62, cy - 62, cx + 62, cy + 62], outline=INK, width=4)
+    d.line([cx + 40, cy, x1 - 90, cy], fill=INK, width=6)
+    d.rectangle([x1 - 92, cy - 26, x1 - 30, cy + 26], fill=(196, 160, 60))
+    for sx, sy in ((x1 - 70, y0 + 16), (x1 - 30, y0 + 44), (x1 - 110, y1 - 30)):
+        d.line([sx - 8, sy, sx + 8, sy], fill=FAINT, width=3)
+        d.line([sx, sy - 8, sx, sy + 8], fill=FAINT, width=3)
 
 
-def ill_fire(d, box):
+def art_quake(d, box):
     x0, y0, x1, y1 = box
-    d.rectangle([x0 + 30, y1 - 50, x1 - 30, y1 - 24], fill=(50, 50, 55))
-    d.rectangle([x0 + 120, y1 - 78, x0 + 190, y1 - 50], fill=(50, 50, 55))
-    for fx in (x0 + 80, x0 + 160, x0 + 235):
-        d.polygon([(fx, y1 - 78), (fx + 16, y1 - 118), (fx + 30, y1 - 80),
-                   (fx + 22, y1 - 62), (fx + 8, y1 - 62)], fill=(235, 120, 40))
+    base = y1 - 26
+    heights = (0.35, 0.6, 0.45, 0.75, 0.5)
+    bw = (x1 - x0) // 6
+    for i, h in enumerate(heights):
+        bx = x0 + 12 + i * bw
+        d.rectangle([bx, base - int((base - y0) * h), bx + bw - 16, base],
+                    fill=(120, 112, 100))
+    pts, steps = [], 26
+    for i in range(steps + 1):
+        px = x0 + (x1 - x0) * i // steps
+        py = base + 10 + (14 if i % 5 == 2 else 0)
+        pts.append((px, py))
+    d.line(pts, fill=RED, width=4)
 
 
-def ill_ball(d, box):
-    import math as _m
+def art_ball(d, box):
     x0, y0, x1, y1 = box
-    cx, cy, r = (x0 + x1) // 2, (y0 + y1) // 2, min(x1 - x0, y1 - y0) // 2 - 4
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+    r = min(x1 - x0, y1 - y0) // 2 - 4
     d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=INK, width=4)
     d.regular_polygon((cx, cy, r // 3), 5, fill=INK)
-    for a in range(5):
-        px = cx + int(r * 0.78 * _m.cos(_m.radians(a * 72 - 90)))
-        py = cy + int(r * 0.78 * _m.sin(_m.radians(a * 72 - 90)))
+    for k in range(5):
+        ang = math.radians(k * 72 - 90)
+        px = cx + int(r * 0.78 * math.cos(ang))
+        py = cy + int(r * 0.78 * math.sin(ang))
         d.line([cx, cy, px, py], fill=INK, width=3)
         d.ellipse([px - 7, py - 7, px + 7, py + 7], fill=INK)
 
 
-def ill_chess(d, box):
+def art_chess(d, box):
     x0, y0, x1, y1 = box
     cx = (x0 + x1) // 2
     d.ellipse([cx - 26, y0 + 8, cx + 26, y0 + 60], fill=INK)
-    d.polygon([(cx - 16, y0 + 62), (cx + 16, y0 + 62), (cx + 30, y1 - 34), (cx - 30, y1 - 34)], fill=INK)
+    d.polygon([(cx - 16, y0 + 62), (cx + 16, y0 + 62),
+               (cx + 30, y1 - 34), (cx - 30, y1 - 34)], fill=INK)
     d.rectangle([cx - 44, y1 - 32, cx + 44, y1 - 12], fill=INK)
 
 
-ILL = {
-    "chart_down": ill_chart_down, "chart_up": ill_chart_up,
-    "missiles": ill_missiles, "ship": ill_ship, "bridge": ill_bridge,
-    "van": ill_van, "chip": ill_chip, "protest": ill_protest,
-    "capitol": ill_capitol, "quake": ill_quake, "globe": ill_globe,
-    "probe": ill_probe, "fire": ill_fire, "ball": ill_ball, "chess": ill_chess,
+ART = {
+    "missiles": art_missiles, "chart_down": art_chart_down,
+    "capitol": art_capitol, "ship": art_ship, "protest": art_protest,
+    "chip": art_chip, "globe": art_globe, "probe": art_probe,
+    "quake": art_quake, "ball": art_ball, "chess": art_chess,
 }
 
+# ------------------------------------------------------------- stories
 CARDS = [
     ("MIDDLE EAST", "HORMUZ", "ship",
      "LNG carrier hit in the Strait of Hormuz",
@@ -252,26 +233,26 @@ CARDS = [
      "PNG parliament rejects Bougainville independence",
      "Lawmakers vote down the breakaway bid despite its referendum result."),
     ("EUROPE", "BERLIN", "probe",
-     "Germany bets \u20ac6.7bn on space",
+     "Germany bets €6.7bn on space",
      "Berlin's package backs launchers, satellites and a bigger role in orbit."),
-    ("US", "TECH \u2014 WASHINGTON", "chip",
+    ("US", "TECH — WASHINGTON", "chip",
      "Huang tells Senate Nvidia chips reached China",
      "The CEO testifies as export-control evasion moves centre stage."),
-    ("WORLD", "CHINA \u2014 ROBOTS", "chip",
+    ("WORLD", "CHINA — ROBOTS", "chip",
      "China proposes limits on bonding with robots",
      "Draft rules would rein in humanoid robots built to form attachments."),
     ("AMERICAS", "CANADA", "probe",
      "Export-permit system offline after AI cyberattack",
      "Ottawa investigates the intrusion; US agencies get an emergency patch order."),
-    ("ASIA", "INDONESIA \u2014 FLORES", "quake",
+    ("ASIA", "INDONESIA — FLORES", "quake",
      "M5.3 quake strikes off Ende, Flores",
      "The offshore tremor brings no tsunami threat; an M5.7 also hits Alaska."),
     ("SPORT", "PREMIER LEAGUE", "ball",
-     "Newcastle beat Man Utd 2\u20131, Barnes twice",
+     "Newcastle beat Man Utd 2–1, Barnes twice",
      "United's third straight loss under Pochettino; Chelsea edge Palace at the death."),
-    ("SPORT", "CHESS \u2014 GENEVA", "chess",
+    ("SPORT", "CHESS — GENEVA", "chess",
      "Gukesh held by Sindarov in title game seven",
-     "The world championship stays level; O'Sullivan beats Robertson 6\u20133 in snooker."),
+     "The world championship stays level; O'Sullivan beats Robertson 6–3 in snooker."),
 ]
 
 INDEX = [
@@ -298,21 +279,21 @@ INDEX = [
     "Silver leaps 3.82% to $44.92 an ounce",
     "December Fed hike odds reach 94%",
     "Brent crude holds at $95.50 a barrel",
-    "Chelsea 2\u20131 Crystal Palace: Colwill scores in the 94th",
-    "Brentford 1\u20131 Arsenal: Ouattara equalises on 88 minutes",
-    "Haaland's 100th home goal as City beat Leeds 2\u20130",
-    "Barcelona 2\u20131 Atletico: Yamal settles it late",
-    "Real Madrid cruise past Sociedad 4\u20130",
+    "Chelsea 2–1 Crystal Palace: Colwill scores in the 94th",
+    "Brentford 1–1 Arsenal: Ouattara equalises on 88 minutes",
+    "Haaland's 100th home goal as City beat Leeds 2–0",
+    "Barcelona 2–1 Atletico: Yamal settles it late",
+    "Real Madrid cruise past Sociedad 4–0",
     "Abhishek Sharma blasts 140 off 52 balls for Punjab",
     "Punjab's 326/7 sets a record 582-run match aggregate",
-    "Jamaica's women beat the USWNT for the first time, 1\u20130",
+    "Jamaica's women beat the USWNT for the first time, 1–0",
     "Verstappen to race at Daytona with his own GT3 team",
-    "O'Sullivan beats Robertson 6\u20133 at the UK Championship",
+    "O'Sullivan beats Robertson 6–3 at the UK Championship",
     "Trump drops talk of a deal with Iran",
     "IRGC claims mines laid around tankers in Hormuz",
     "Kharkiv bus station strike kills six",
     "German embassy damaged in the Kyiv strikes",
-    "Epstein files act passes the House 419\u20134",
+    "Epstein files act passes the House 419–4",
     "Senate passes the Epstein files act unanimously",
     "Spotify Wrapped: Bad Bunny most-streamed, a record fifth year",
     "Houthi debris injures four in Riyadh",
@@ -321,154 +302,155 @@ INDEX = [
     "China drafts rules on humanoid robot attachment",
 ]
 
-# coarse dotted world map, 92 x 40 grid
-MAP = [
-    "        oooo                                                                                    ",
-    "     oooooooooo      ooo                 oooooooooooooooo        oo                               ",
-    "   oooooooooooooo  ooooooo          oooooooooooooooooooooooooo oooooo        ooooo                ",
-    "  oooooooooooooooooooooooo        ooooooooooooooooooooooooooooooooooooooo  ooooooooo              ",
-    "   ooooooooooooooooooooo         oooooooooooooooooooooooooooooooooooooooooooooooooooo             ",
-    "    ooooooooooooooooooo           oooooooooooooooooooooooooooooooooooooooooooooooooooo            ",
-    "     ooooooooooooooooo             ooooooooooooooooooooooooooooooooooooooooooooooooo              ",
-    "      ooooooooooooooo               ooooooooooooooooooooooooooooooooooooooooooooo                 ",
-    "       ooooooooooooo                 oooooooooooooooooooooooooooooooooooooooo                     ",
-    "        oooooooooo                    ooooooooooooooooooooooooooooooooooooo                       ",
-    "         ooooooooo                     oooooooooooooooooooooooooooooooooo                         ",
-    "          ooooooo                       ooooooooooooooooooooooooooooooo                           ",
-    "          ooooooo                        ooooooooooooooooooooooooooooo                            ",
-    "           ooooo                          ooooooooooooooooooooooooo                               ",
-    "           ooooo                           ooooooooooooooooooooo                                  ",
-    "            oooo                            oooooooooooooooooo                                    ",
-    "            oooo                             ooooooooooooooo                                      ",
-    "            oooo                              oooooooooooo                                        ",
-    "            ooo                                ooooooooo                                          ",
-    "            ooo                                 ooooooo                                           ",
-    "            ooo                                  ooooo                                            ",
-    "            oo                                   ooooo                                            ",
-    "            oo                                    ooo                                             ",
-    "            oo                                    oo                                              ",
-    "            oo                                                                                    ",
-    "            oo                                                                                    ",
+# continent blobs on a 92 x 40 grid: (centre x, centre y, radius x, radius y)
+BLOBS = [
+    (16, 7, 13, 6), (20, 13, 7, 4), (9, 4, 6, 3),
+    (24, 25, 5, 9), (22, 18, 4, 3),
+    (46, 4, 5, 3),
+    (50, 18, 6, 8), (48, 11, 5, 2),
+    (67, 5, 15, 5), (72, 13, 8, 4), (61, 12, 5, 4), (78, 20, 7, 2),
+    (88, 17, 4, 3), (82, 26, 6, 4),
 ]
-PINS = [(57, 5), (55, 7), (53, 4), (43, 9), (75, 4), (87, 15), (50, 2),
-        (13, 3), (74, 7), (11, 2), (81, 14), (48, 1), (49, 3)]
+
+# one pin per card, same grid: Hormuz, Riyadh, West Bank, Mauritania,
+# Beijing, Papua New Guinea, Berlin, Washington, China, Canada,
+# Flores, Newcastle, Geneva
+PINS = [(57, 5), (55, 7), (53, 4), (43, 10), (75, 4), (87, 16), (50, 2),
+        (13, 3), (74, 7), (11, 2), (81, 21), (48, 1), (49, 3)]
 
 
-def main():
-    H = 3980
-    img = Image.new("RGB", (W, H), PAPER)
-    d = ImageDraw.Draw(img)
+def on_land(gx, gy):
+    for cx, cy, rx, ry in BLOBS:
+        if ((gx - cx) / rx) ** 2 + ((gy - cy) / ry) ** 2 <= 1.0:
+            return True
+    return False
 
-    # masthead
-    d.line([M, 46, W - M, 46], fill=INK, width=3)
-    d.text((M, 62), "THE WORLD'S NEWS IN ONE PICTURE", font=F(SANS_B, 30), fill=INK)
-    r = "60 STORIES · 6 CONTINENTS · ALL FROM THURSDAY"
-    d.text((W - M - d.textlength(r, font=F(SANS_B, 30)), 62), r,
-           font=F(SANS_B, 30), fill=INK)
+
+# -------------------------------------------------------------- layout
+def masthead(d):
+    d.line([EDGE, 46, PAGE_W - EDGE, 46], fill=INK, width=3)
+    small = font(F_SANS_B, 30)
+    d.text((EDGE, 62), "THE WORLD'S NEWS IN ONE PICTURE", font=small, fill=INK)
+    right = "60 STORIES · 6 CONTINENTS · ALL FROM THURSDAY"
+    d.text((PAGE_W - EDGE - d.textlength(right, font=small), 62), right,
+           font=small, fill=INK)
     title = "Thursday 3 December 2026"
-    tf = F(SERIF_B, 118)
-    d.text(((W - d.textlength(title, font=tf)) / 2, 108), title, font=tf, fill=INK)
-    d.line([M, 262, W - M, 262], fill=INK, width=5)
-    d.line([M, 272, W - M, 272], fill=INK, width=2)
+    tf = font(F_SERIF_B, 118)
+    d.text(((PAGE_W - d.textlength(title, font=tf)) / 2, 108), title, font=tf, fill=INK)
+    d.line([EDGE, 262, PAGE_W - EDGE, 262], fill=INK, width=5)
+    d.line([EDGE, 272, PAGE_W - EDGE, 272], fill=INK, width=2)
 
-    # ticker band
+
+def ticker(d):
     stats = [("7,404", "S&P 500 HOLDS FLAT"), ("$3,692", "GOLD +1.8% ON THE DAY"),
              ("<$60k", "BITCOIN BREAKS BELOW"), ("-10%", "SALESFORCE AFTER HOURS"),
              ("51,257", "DOW JUMPS 0.63%"), ("94%", "DEC FED HIKE ODDS")]
     y = 292
-    colw = CW // 6
+    colw = SPAN // 6
+    big_f, small_f = font(F_SERIF_B, 56), font(F_SANS_B, 17)
     for i, (big, small) in enumerate(stats):
-        x = M + i * colw
-        bf = F(SERIF_B, 56)
-        d.text((x + (colw - d.textlength(big, font=bf)) / 2, y), big, font=bf, fill=INK)
-        sf = F(SANS_B, 17)
-        d.text((x + (colw - d.textlength(small, font=sf)) / 2, y + 68), small,
-               font=sf, fill=FAINT)
+        x = EDGE + i * colw
+        d.text((x + (colw - d.textlength(big, font=big_f)) / 2, y), big,
+               font=big_f, fill=INK)
+        d.text((x + (colw - d.textlength(small, font=small_f)) / 2, y + 68),
+               small, font=small_f, fill=FAINT)
         if i:
             d.line([x, y + 4, x, y + 92], fill=FAINT, width=2)
-    d.line([M, y + 108, W - M, y + 108], fill=INK, width=3)
+    d.line([EDGE, y + 108, PAGE_W - EDGE, y + 108], fill=INK, width=3)
+    return y + 124
 
-    # lead story
-    y = 436
-    lh = 496
-    d.rectangle([M, y, W - M, y + lh], outline=INK, width=3)
-    ill_missiles(d, (M + 30, y + 170, M + 800, y + lh - 26))
-    d.rectangle([M + 30, y + 22, M + 420, y + 62], fill=RED)
-    d.text((M + 48, y + 30), "THE DAY'S BIGGEST STORY", font=F(SANS_B, 24), fill=(255, 255, 255))
-    lx = M + 850
-    d.text((lx, y + 26), "1  EUROPE · UKRAINE WAR — KYIV", font=F(SANS_B, 26), fill=RED)
-    ly = text_block(d, lx, y + 66, "Russian strikes kill 25 across Ukraine; German embassy hit",
-                    F(SERIF_B, 64), INK, W - M - lx - 26, 78)
-    text_block(d, lx, ly + 10,
-               "A wave of Russian strikes kills 25 people across Ukraine and damages "
-               "Germany's embassy in Kyiv; a bus station in Kharkiv is hit, killing six. "
-               "Rubio warns the war could spill over as NATO ministers meet in Brussels.",
-               F(SERIF, 31), INK, W - M - lx - 26, 42)
 
-    # secondary row
-    y += lh + 22
-    sh = 400
-    half = (CW - 22) // 2
-    for i, (kick, head, deck, ill) in enumerate([
-        ("2  US · WASHINGTON — THE EPSTEIN FILES", "Epstein Files Transparency Act II clears Congress",
+def lead(d, y):
+    height = 496
+    d.rectangle([EDGE, y, PAGE_W - EDGE, y + height], outline=INK, width=3)
+    art_missiles(d, (EDGE + 30, y + 170, EDGE + 800, y + height - 26))
+    d.rectangle([EDGE + 30, y + 22, EDGE + 420, y + 62], fill=RED)
+    d.text((EDGE + 48, y + 30), "THE DAY'S BIGGEST STORY",
+           font=font(F_SANS_B, 24), fill=(255, 255, 255))
+    lx = EDGE + 850
+    d.text((lx, y + 26), "1  EUROPE · UKRAINE WAR — KYIV",
+           font=font(F_SANS_B, 26), fill=RED)
+    hy = para(d, lx, y + 66,
+              "Russian strikes kill 25 across Ukraine; German embassy hit",
+              font(F_SERIF_B, 64), INK, PAGE_W - EDGE - lx - 26, 78)
+    para(d, lx, hy + 10,
+         "A wave of Russian strikes kills 25 people across Ukraine and damages "
+         "Germany's embassy in Kyiv; a bus station in Kharkiv is hit, killing six. "
+         "Rubio warns the war could spill over as NATO ministers meet in Brussels.",
+         font(F_SERIF, 31), INK, PAGE_W - EDGE - lx - 26, 42)
+    return y + height + 22
+
+
+def secondaries(d, y):
+    height = 400
+    half = (SPAN - 22) // 2
+    stories = [
+        ("2  US · WASHINGTON — THE EPSTEIN FILES",
+         "Epstein Files Transparency Act II clears Congress",
          "The House passes it 419-4 and the Senate follows unanimously, sending the "
          "disclosure bill to Trump's desk after months of pressure.", "capitol"),
-        ("3  GLOBAL · MARKETS — THE $60K BREAK", "Bitcoin breaks below $60,000 on a quantum warning",
+        ("3  GLOBAL · MARKETS — THE $60K BREAK",
+         "Bitcoin breaks below $60,000 on a quantum warning",
          "An NSA post-quantum warning spooks crypto: bitcoin ETFs bleed $4.18bn in ten "
          "days, while gold climbs 1.8% and Salesforce sinks 10% after hours.", "chart_down"),
-    ]):
-        x = M + i * (half + 22)
-        d.rectangle([x, y, x + half, y + sh], outline=INK, width=3)
-        ILL[ill](d, (x + half - 330, y + 16, x + half - 24, y + 150))
-        d.text((x + 24, y + 20), kick, font=F(SANS_B, 24), fill=RED)
-        hy = text_block(d, x + 24, y + 58, head, F(SERIF_B, 44), INK, half - 380, 54)
-        text_block(d, x + 24, max(hy + 8, y + 168), deck, F(SERIF, 27), INK, half - 48, 36)
+    ]
+    for i, (kick, head, deck, art) in enumerate(stories):
+        x = EDGE + i * (half + 22)
+        d.rectangle([x, y, x + half, y + height], outline=INK, width=3)
+        ART[art](d, (x + half - 330, y + 16, x + half - 24, y + 150))
+        d.text((x + 24, y + 20), kick, font=font(F_SANS_B, 24), fill=RED)
+        hy = para(d, x + 24, y + 58, head, font(F_SERIF_B, 44), INK, half - 380, 54)
+        para(d, x + 24, max(hy + 8, y + 168), deck, font(F_SERIF, 27), INK,
+             half - 48, 36)
+    return y + height + 22
 
-    # card grid: 13 cards, rows of 5/4/4
-    y += sh + 22
+
+def card_grid(d, y):
     rows = [CARDS[:5], CARDS[5:9], CARDS[9:]]
     num = 4
     for row in rows:
         n = len(row)
-        cw_ = (CW - (n - 1) * 18) // n
+        cw = (SPAN - (n - 1) * 18) // n
         ch = 396
-        for i, (region, place, ill, head, deck) in enumerate(row):
-            x = M + i * (cw_ + 18)
-            d.rectangle([x, y, x + cw_, y + ch], outline=INK, width=2)
-            ILL[ill](d, (x + 16, y + 10, x + cw_ - 16, y + 136))
-            chip = CHIP_COLORS[region]
-            d.rectangle([x, y + 146, x + cw_, y + 182], fill=chip)
-            d.text((x + 14, y + 153), f"{region} · {place}", font=F(SANS_B, 18),
-                   fill=(255, 255, 255))
-            d.text((x + 14, y + 192), f"{num}", font=F(SANS_B, 24), fill=RED)
-            hy = text_block(d, x + 54, y + 190, head, F(SERIF_B, 26), INK, cw_ - 68, 32)
-            text_block(d, x + 14, hy + 4, deck, F(SERIF, 21), INK, cw_ - 28, 27)
+        for i, (region, place, art, head, deck) in enumerate(row):
+            x = EDGE + i * (cw + 18)
+            d.rectangle([x, y, x + cw, y + ch], outline=INK, width=2)
+            ART[art](d, (x + 16, y + 10, x + cw - 16, y + 136))
+            d.rectangle([x, y + 146, x + cw, y + 182], fill=REGION_INK[region])
+            d.text((x + 14, y + 153), f"{region} · {place}",
+                   font=font(F_SANS_B, 18), fill=(255, 255, 255))
+            d.text((x + 14, y + 192), f"{num}", font=font(F_SANS_B, 24), fill=RED)
+            hy = para(d, x + 54, y + 190, head, font(F_SERIF_B, 26), INK, cw - 68, 32)
+            para(d, x + 14, hy + 4, deck, font(F_SERIF, 21), INK, cw - 28, 27)
             num += 1
         y += ch + 18
+    return y
 
-    # map + numbers band
-    mh = 360
-    d.line([M, y, W - M, y], fill=INK, width=3)
-    d.text((M, y + 14), "WHERE IT HAPPENED", font=F(SANS_B, 28), fill=INK)
-    cell = 11
-    mx, my = M + 6, y + 62
-    for ri, rowline in enumerate(MAP):
-        for ci, ch_ in enumerate(rowline):
-            if ch_ == "o":
-                cx, cy = mx + ci * cell, my + ri * cell
-                d.ellipse([cx, cy, cx + 6, cy + 6], fill=(178, 164, 128))
+
+def map_and_numbers(d, y):
+    band = 360
+    d.line([EDGE, y, PAGE_W - EDGE, y], fill=INK, width=3)
+    d.text((EDGE, y + 14), "WHERE IT HAPPENED", font=font(F_SANS_B, 28), fill=INK)
+    cell = 7
+    mx, my = EDGE + 6, y + 62
+    for gy in range(40):
+        for gx in range(92):
+            if on_land(gx, gy):
+                cx, cy = mx + gx * cell, my + gy * cell
+                d.ellipse([cx, cy, cx + 4, cy + 4], fill=DOT)
+    num_f = font(F_SANS_B, 17)
     for pi, (px, py) in enumerate(PINS):
         cx, cy = mx + px * cell, my + py * cell
         d.ellipse([cx - 13, cy - 13, cx + 13, cy + 13], fill=RED)
-        t = str(pi + 1)
-        tf2 = F(SANS_B, 17)
-        d.text((cx - d.textlength(t, font=tf2) / 2, cy - 10), t, font=tf2,
-               fill=(255, 255, 255))
-    d.text((M, y + mh - 8), "Pins mark the 13 illustrated stories above. One picture, one day — every story "
-             "happened or was first reported on Thursday 3 December 2026.",
-           font=F(SANS_O, 21), fill=FAINT)
-    nx = M + 1090
-    d.text((nx, y + 14), "THE DAY IN NUMBERS", font=F(SANS_B, 28), fill=INK)
+        label = str(pi + 1)
+        d.text((cx - d.textlength(label, font=num_f) / 2, cy - 10), label,
+               font=num_f, fill=(255, 255, 255))
+    d.text((EDGE, y + band - 8),
+           "Pins mark the 13 illustrated stories above. One picture, one day — every story "
+           "happened or was first reported on Thursday 3 December 2026.",
+           font=font(F_SERIF, 21), fill=FAINT)
+    nx = EDGE + 1090
+    d.text((nx, y + 14), "THE DAY IN NUMBERS", font=font(F_SANS_B, 28), fill=INK)
     nums = [("25", "killed in Russia's strikes across Ukraine"),
             ("419-4", "the House vote for the Epstein files act"),
             ("$60k", "bitcoin breaks below it on quantum fears"),
@@ -477,37 +459,51 @@ def main():
             ("100", "Haaland's home goals for Man City")]
     ny = y + 58
     for big, small in nums:
-        d.text((nx, ny), big, font=F(SERIF_B, 40), fill=RED)
-        d.text((nx + 240, ny + 12), small, font=F(SERIF, 24), fill=INK)
+        d.text((nx, ny), big, font=font(F_SERIF_B, 40), fill=RED)
+        d.text((nx + 240, ny + 12), small, font=font(F_SERIF, 24), fill=INK)
         ny += 46
-    y += mh + 16
+    return y + band + 16
 
-    # index
-    d.line([M, y, W - M, y], fill=INK, width=3)
-    d.text((M, y + 12), "ALSO ON THURSDAY 3 DECEMBER", font=F(SANS_B, 28), fill=INK)
+
+def index_block(d, y):
+    d.line([EDGE, y, PAGE_W - EDGE, y], fill=INK, width=3)
+    d.text((EDGE, y + 12), "ALSO ON THURSDAY 3 DECEMBER",
+           font=font(F_SANS_B, 28), fill=INK)
     iy = y + 56
-    colw2 = (CW - 40) // 2
+    colw = (SPAN - 40) // 2
     per = (len(INDEX) + 1) // 2
     for ci in range(2):
-        x = M + ci * (colw2 + 40)
+        x = EDGE + ci * (colw + 40)
         yy = iy
         for j, item in enumerate(INDEX[ci * per:(ci + 1) * per]):
             n = ci * per + j + 1
-            d.text((x, yy), f"{n}.", font=F(SANS_B, 21), fill=RED)
-            lines = wrap(d, item, F(SERIF, 22), colw2 - 52)
-            for li, ln in enumerate(lines):
-                d.text((x + 52, yy + li * 28), ln, font=F(SERIF, 22), fill=INK)
+            d.text((x, yy), f"{n}.", font=font(F_SANS_B, 21), fill=RED)
+            lines = wrap_lines(d, item, font(F_SERIF, 22), colw - 52)
+            for li, line in enumerate(lines):
+                d.text((x + 52, yy + li * 28), line, font=font(F_SERIF, 22), fill=INK)
             yy += 28 * len(lines) + 7
-            d.line([x, yy - 3, x + colw2, yy - 3], fill=(214, 206, 188), width=1)
-    y = iy + per * 35 + 30
+            d.line([x, yy - 3, x + colw, yy - 3], fill=RULE_SOFT, width=1)
+    return iy + per * 35 + 30
 
-    d.line([M, H - 64, W - M, H - 64], fill=INK, width=2)
-    d.text((M, H - 52), "Compiled from the day's wire and public reports. Claims by officials are reported as claims.",
-           font=F(SANS_O, 20), fill=FAINT)
-    r = "Original drawings."
-    d.text((W - M - d.textlength(r, font=F(SANS_O, 20)), H - 52), r,
-           font=F(SANS_O, 20), fill=FAINT)
 
+def main():
+    img = Image.new("RGB", (PAGE_W, PAGE_H), PAPER)
+    d = ImageDraw.Draw(img)
+    masthead(d)
+    y = ticker(d)
+    y = lead(d, y + 12)
+    y = secondaries(d, y)
+    y = card_grid(d, y)
+    y = map_and_numbers(d, y)
+    index_block(d, y)
+    d.line([EDGE, PAGE_H - 64, PAGE_W - EDGE, PAGE_H - 64], fill=INK, width=2)
+    foot = font(F_SERIF, 20)
+    d.text((EDGE, PAGE_H - 52),
+           "Compiled from the day's wire and public reports. Claims by officials are reported as claims.",
+           font=foot, fill=FAINT)
+    right = "Original drawings."
+    d.text((PAGE_W - EDGE - d.textlength(right, font=foot), PAGE_H - 52), right,
+           font=foot, fill=FAINT)
     out = os.path.join(HERE, "entry.png")
     img.save(out)
     print("wrote", out, img.size)

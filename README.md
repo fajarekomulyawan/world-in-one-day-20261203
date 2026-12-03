@@ -4,27 +4,32 @@
 
 # The World in One Day — Thursday 3 December 2026
 
-An entry for make.fun's bounty
-[**Sum up 3 December's world news in one image**](https://make.fun/bounty/news-image-20261203):
-one newspaper front page, **60 stories** from a single day.
+My entry for make.fun's bounty
+[**Sum up 3 December's world news in one image**](https://make.fun/bounty/news-image-20261203).
+One newspaper front page carries the whole day: **60 stories**,
+every one of them from Thursday 3 December 2026.
 
-- A full-width lead: Russian strikes kill 25 across Ukraine and
-  damage the German embassy in Kyiv, with the Epstein files act
-  clearing Congress and Bitcoin's break below $60,000 as
-  secondaries.
-- Thirteen illustrated cards — Hormuz, Riyadh, the West Bank
-  outposts, Mauritania, Kim meets Xi, Bougainville, Germany's
-  space bet, Nvidia in the Senate, China's robot rules, Canada's
-  cyberattack, the Flores quake, Newcastle v United and the
-  world chess title.
-- A dotted world map with the stories pinned, a "day in numbers"
-  panel, and a 44-line index of everything else that happened.
+What is on the page:
 
-## Run it
+- The lead: Russian strikes kill 25 across Ukraine and damage
+  the German embassy in Kyiv. Beside it, the Epstein files act
+  clearing Congress and Bitcoin's break below $60,000.
+- Thirteen illustrated cards: the Hormuz LNG carrier, Riyadh,
+  the West Bank outposts, the Mauritania boat, Kim meets Xi,
+  Bougainville's rejected bid, Germany's €6.7bn space bet,
+  Nvidia's chips in the Senate, China's robot-attachment rules,
+  Canada's AI cyberattack, the Flores quake, Newcastle v United
+  and the world chess title in Geneva.
+- A dotted world map with the card stories pinned, a "day in
+  numbers" panel, and a 44-line index of the rest of the day.
+
+## Running it
 
 ```
-node main.ts            # writes /output/entry.png
+node main.ts
 ```
 
-`build_page.py` (Python 3 + Pillow) redraws `entry.png` from the
-day's stories; the committed PNG is the entry itself.
+That copies `entry.png` to `/output/entry.png` (or to
+`$MAKEFUN_OUTPUT_DIR/entry.png`). To redraw the page from its
+story data, run `python3 build_page.py` with Pillow installed;
+the committed PNG is the entry itself.
